@@ -171,11 +171,12 @@ describe('hosted OAuth session establishment', () => {
     expect(result.status).toBe(200)
     expect(result.names).toContain('memory_search')
     expect(result.names).toContain('memory_add')
-    expect(result.names).toContain('memory_timeline')
-    // 0.4.0 container-validated core tools stay visible to OAuth sessions...
-    expect(result.names).toContain('memory_answer')
-    expect(result.names).toContain('document_add')
+    expect(result.names).toContain('procedure_ask')
+    // Tools whose API scopes a hosted OAuth grant never holds stay hidden.
     for (const hidden of [
+      'memory_timeline',
+      'memory_answer',
+      'document_add',
       'daily_brief',
       'people_list',
       'people_get',

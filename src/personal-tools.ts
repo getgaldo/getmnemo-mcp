@@ -79,7 +79,8 @@ const FLAG = {
 
 export const PERSONAL_TOOL_INFO: Record<PersonalToolName, PersonalToolInfo> = {
   daily_brief: { feature: 'brief', envFlag: FLAG.brief, scopes: ['brief:read'], oauth: false },
-  memory_timeline: { feature: 'timeline', envFlag: FLAG.timeline, scopes: ['timeline:read'], oauth: true },
+  // oauth: false — timeline:read is not among a hosted OAuth grant's scopes, so it always 403'd there.
+  memory_timeline: { feature: 'timeline', envFlag: FLAG.timeline, scopes: ['timeline:read'], oauth: false },
   people_list: { feature: 'people', envFlag: FLAG.people, scopes: ['people:read'], oauth: false },
   people_get: { feature: 'people', envFlag: FLAG.people, scopes: ['people:read'], oauth: false },
   people_upsert: { feature: 'people', envFlag: FLAG.people, scopes: ['people:write'], oauth: false },

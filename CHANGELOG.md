@@ -14,6 +14,10 @@
   save or search on its own.
 - **Procedure tools are listed first**, with descriptions that say what they
   give the user.
+- **Hosted OAuth sessions no longer list `memory_answer`, `document_add` or
+  `memory_timeline`.** Their API routes need `answer:read`, `documents:write`
+  and `timeline:read`, which a hosted OAuth grant never holds, so every call
+  failed with 403. They stay available to API-key connections.
 - **A server-side API failure (5xx) says it is temporary** and to try again,
   instead of passing on a bare status text.
 

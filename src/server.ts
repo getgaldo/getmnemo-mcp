@@ -398,8 +398,14 @@ const MEMORY_TOOLS: Tool[] = [
  * grant would let it read job records (documentId, status, error) from
  * containers outside the grant. API-key sessions hold workspace-wide
  * authority already, so neither gate loses them anything.
+ *
+ * memory_answer (/v1/answer needs answer:read) and document_add
+ * (/v1/documents needs documents:write) are hidden too: a hosted OAuth grant
+ * holds only the MCP default scopes (memories:read/write/delete, search:read),
+ * so for an OAuth session both always failed with 403. Listing a tool that
+ * cannot succeed fails Claude's directory review and wastes the model's calls.
  */
-const API_KEY_ONLY_MEMORY_TOOLS = new Set(['memory_restore', 'job_status'])
+const API_KEY_ONLY_MEMORY_TOOLS = new Set(['memory_restore', 'job_status', 'memory_answer', 'document_add'])
 
 /** Tools visible to a session, with titles and hints: the procedure tools, every memory tool, and the personal tools its principal may call. */
 export function toolsForPrincipal(principal: ServerPrincipal): Tool[] {

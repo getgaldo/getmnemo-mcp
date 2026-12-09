@@ -31,10 +31,11 @@ describe('toolsForPrincipal', () => {
     const names = toolsForPrincipal('oauth').map((t) => t.name)
     expect(names).not.toContain('memory_restore')
     expect(names).not.toContain('job_status')
-    // The container-validated 0.4.0 surface stays visible.
-    for (const tool of ['memory_answer', 'document_add']) {
-      expect(names, tool).toContain(tool)
+    // Routes whose scopes a hosted OAuth grant never holds are hidden too.
+    for (const tool of ['memory_answer', 'document_add', 'memory_timeline']) {
+      expect(names, tool).not.toContain(tool)
     }
+    expect(names).toHaveLength(10)
   })
 })
 
