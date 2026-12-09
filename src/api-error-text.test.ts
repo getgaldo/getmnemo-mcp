@@ -5,7 +5,7 @@ import { apiErrorText } from './api-error-text.js'
 describe('apiErrorText', () => {
   it('says a server failure is temporary and what to do', () => {
     expect(apiErrorText(new MnemoApiError('Internal Server Error', 500))).toBe(
-      'Galdo API error (500): Galdo could not complete this request right now. Try again in a minute. Internal Server Error',
+      'Galdo API error (500): Galdo could not complete this request right now. If it was a save or change, check whether it went through before trying again; otherwise try again in a minute. Internal Server Error',
     )
   })
 

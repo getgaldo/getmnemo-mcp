@@ -67,8 +67,8 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, Annotations>> = {
   reminder_complete: write('Complete a reminder', { destructive: false, idempotent: true }),
   meeting_brief: read('Brief for a meeting'),
   meetings_upcoming: read('List upcoming meetings'),
-  // Folds one note into another and removes the source.
-  memory_merge: write('Merge saved notes', { destructive: true, idempotent: false }),
+  // Folds notes into one and soft-deletes the rest; idempotent on mergeKey.
+  memory_merge: write('Merge saved notes', { destructive: true, idempotent: true }),
 }
 
 /** The tool with its title (top-level and in annotations) and hints attached. */
