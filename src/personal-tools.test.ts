@@ -109,13 +109,12 @@ describe('personal-memory tool registry', () => {
     await h.close()
   })
 
-  it('hides API-key-only tools from hosted OAuth sessions but keeps memory_timeline', async () => {
+  it('hides every personal tool from hosted OAuth sessions', async () => {
     const h = await harness(vi.fn<typeof fetch>(), { principal: 'oauth' })
     const { tools } = await h.client.listTools()
     const names = tools.map((t) => t.name)
-    expect(names).toContain('memory_timeline')
     expect(names).toContain('memory_search')
-    for (const name of NEW_TOOL_NAMES.filter((n) => n !== 'memory_timeline')) expect(names).not.toContain(name)
+    for (const name of NEW_TOOL_NAMES) expect(names).not.toContain(name)
     await h.close()
   })
 })

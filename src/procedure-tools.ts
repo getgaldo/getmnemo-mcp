@@ -14,6 +14,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 
 import { MnemoApiClient, MnemoApiError } from './api-client.js'
+import { apiErrorText } from './api-error-text.js'
 
 export const PROCEDURE_TOOL_NAMES = ['procedure_list', 'procedure_get', 'procedure_ask', 'procedure_suggest'] as const
 export type ProcedureToolName = (typeof PROCEDURE_TOOL_NAMES)[number]
@@ -23,7 +24,7 @@ export function isProcedureTool(name: string): name is ProcedureToolName {
 }
 
 const GRANT_NOTE =
-  'Needs the procedures:workspace container in a container-limited connection.'
+  'If this connection is limited to certain containers, it needs the team procedures container (procedures:workspace).'
 
 const ProcedureListInput = z.object({
   app: z
@@ -65,7 +66,7 @@ const ProcedureSuggestInput = z.object({
 export const PROCEDURE_TOOLS: Tool[] = [
   {
     name: 'procedure_list',
-    description: `List the workspace's published procedures (how the team does a task, learned from their browser work), most recently seen first: title, app, how often and by how many people it was seen, step count and current version. Cursor-paginated. Requires memories:read. ${GRANT_NOTE}`,
+    description: `List the step-by-step procedures this Galdo workspace has published: how the team's experienced people actually do a task, learned from their work in the browser. Most recently seen first: title, app, how often and by how many people it was seen, step count and current version. Cursor-paginated. Requires memories:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -77,7 +78,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_get',
-    description: `Read one published procedure: its version history with what changed, and steps[], its current steps as you follow them. Each step has its text, and where it is done when known: action (click, submit or change), page (route shape, e.g. /tickets/:id/edit), target (the control's role and visible name), field (what a change step sets, never the value), and branches ("if X, then Y" after that step). Those fields are null where the procedure does not know. Requires memories:read. ${GRANT_NOTE}`,
+    description: `Read one published procedure so it can be followed step by step: its version history with what changed, and steps[], its current steps as you follow them. Each step has its text, and where it is done when known: action (click, submit or change), page (route shape, e.g. /tickets/:id/edit), target (the control's role and visible name), field (what a change step sets, never the value), and branches ("if X, then Y" after that step). Those fields are null where the procedure does not know. Requires memories:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Procedure id from procedure_list.' } },
@@ -86,7 +87,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_ask',
-    description: `Ask how the team does something here. Answered from published procedures only, with citations; abstained=true means no procedure covers it (do not guess). Requires search:read. ${GRANT_NOTE}`,
+    description: `Ask how the team handles a task or case (for example "how do we process a refund over $500?"). Answered from the workspace's published procedures only, with citations; abstained=true means no procedure covers it (do not guess). Requires search:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { q: { type: 'string', maxLength: 500, description: 'The question.' } },
@@ -146,5 +147,5 @@ export async function dispatchProcedureTool(
  */
 export function formatProcedureApiError(err: MnemoApiError, name: ProcedureToolName): string {
   if (err.status === 404 && name === 'procedure_get') return 'No published procedure with that id.'
-  return `Mnemo API error (${err.status}): ${err.message}`
+  return apiErrorText(err)
 }

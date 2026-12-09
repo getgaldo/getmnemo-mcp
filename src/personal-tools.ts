@@ -18,6 +18,7 @@ import { ErrorCode, McpError, type Tool } from '@modelcontextprotocol/sdk/types.
 import { z } from 'zod'
 
 import { MnemoApiClient, MnemoApiError } from './api-client.js'
+import { apiErrorText } from './api-error-text.js'
 import type { CreatePersonInput, PersonRecord, UpdatePersonInput } from './personal-types.js'
 
 const CONTAINER_DESCRIPTION =
@@ -78,7 +79,8 @@ const FLAG = {
 
 export const PERSONAL_TOOL_INFO: Record<PersonalToolName, PersonalToolInfo> = {
   daily_brief: { feature: 'brief', envFlag: FLAG.brief, scopes: ['brief:read'], oauth: false },
-  memory_timeline: { feature: 'timeline', envFlag: FLAG.timeline, scopes: ['timeline:read'], oauth: true },
+  // oauth: false — timeline:read is not among a hosted OAuth grant's scopes, so it always 403'd there.
+  memory_timeline: { feature: 'timeline', envFlag: FLAG.timeline, scopes: ['timeline:read'], oauth: false },
   people_list: { feature: 'people', envFlag: FLAG.people, scopes: ['people:read'], oauth: false },
   people_get: { feature: 'people', envFlag: FLAG.people, scopes: ['people:read'], oauth: false },
   people_upsert: { feature: 'people', envFlag: FLAG.people, scopes: ['people:write'], oauth: false },
@@ -532,19 +534,19 @@ export function formatPersonalApiError(err: MnemoApiError, name: PersonalToolNam
   const scopes = info.scopes.join(' + ')
   const code = err.code ? ` ${err.code}` : ''
   if (err.status === 503) {
-    return `Mnemo API error (503${code}): the ${info.feature} feature is disabled on this API deployment — the operator must set ${info.envFlag}=1. ${err.message}`
+    return `Galdo API error (503${code}): the ${info.feature} feature is disabled on this API deployment — the operator must set ${info.envFlag}=1. ${err.message}`
   }
   if (err.status === 403) {
     if (/MCP tokens/i.test(err.message)) {
-      return `Mnemo API error (403): ${name} is only available to API key connections (stdio / private HTTP with a key holding ${scopes}); hosted OAuth MCP sessions cannot use it.`
+      return `Galdo API error (403): ${name} is only available to API key connections (stdio / private HTTP with a key holding ${scopes}); hosted OAuth MCP sessions cannot use it.`
     }
     if (/scope/i.test(err.message)) {
-      return `Mnemo API error (403): the API key lacks a required scope — ${name} needs ${scopes}. ${err.message}`
+      return `Galdo API error (403): the API key lacks a required scope — ${name} needs ${scopes}. ${err.message}`
     }
-    return `Mnemo API error (403${code}): ${err.message}`
+    return `Galdo API error (403${code}): ${err.message}`
   }
   if (err.status === 400 && err.code === 'CONTAINER_TAG_REQUIRED') {
-    return `Mnemo API error (400 CONTAINER_TAG_REQUIRED): this connection has no default container — pass \`container\` to target one. ${err.message}`
+    return `Galdo API error (400 CONTAINER_TAG_REQUIRED): this connection has no default container — pass \`container\` to target one. ${err.message}`
   }
-  return `Mnemo API error (${err.status}${code}): ${err.message}`
+  return apiErrorText(err, code)
 }
