@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   const workspaceId = process.env.GETMNEMO_WORKSPACE_ID
   if (!apiKey) {
     process.stderr.write(
-      'Mnemo MCP: GETMNEMO_API_KEY is not set.\n' +
+      'Galdo MCP: GETMNEMO_API_KEY is not set.\n' +
         'Get a key at https://app.mnemohq.com/settings/api-keys\n',
     )
     process.exit(1)
@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   const container = resolveContainerFromEnv(process.env)
   if (!container) {
     process.stderr.write(
-      'Mnemo MCP: missing tenant boundary. Set GETMNEMO_CONTAINER_TAG (e.g. "user:jane")\n' +
+      'Galdo MCP: missing tenant boundary. Set GETMNEMO_CONTAINER_TAG (e.g. "user:jane")\n' +
         'or both GETMNEMO_SCOPE_TYPE and GETMNEMO_SCOPE_ID.\n',
     )
     process.exit(1)
@@ -58,6 +58,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  process.stderr.write(`Mnemo MCP fatal: ${err instanceof Error ? err.message : String(err)}\n`)
+  process.stderr.write(`Galdo MCP fatal: ${err instanceof Error ? err.message : String(err)}\n`)
   process.exit(1)
 })

@@ -162,7 +162,7 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(404, undefined, 'Cannot POST /v1/procedures/suggest')))
     const missing = await h.call('procedure_suggest', { url: 'https://acme.zendesk.com/', recentLabels: ['Save'] })
     expect(missing.isError).toBe(true)
-    expect(missing.text).toBe('Mnemo API error (404): Cannot POST /v1/procedures/suggest')
+    expect(missing.text).toBe('Galdo API error (404): Cannot POST /v1/procedures/suggest')
     await h.close()
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(403, 'PROCEDURES_OUTSIDE_GRANT', 'This connection does not cover the procedures container (procedures:workspace).')), { principal: 'oauth' })
     const outside = await h.call('procedure_suggest', { url: 'https://acme.zendesk.com/', recentLabels: ['Save'] })
@@ -202,7 +202,7 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(404, undefined, 'Cannot GET /v1/procedures')))
     const { text, isError } = await h.call('procedure_list', {})
     expect(isError).toBe(true)
-    expect(text).toBe('Mnemo API error (404): Cannot GET /v1/procedures')
+    expect(text).toBe('Galdo API error (404): Cannot GET /v1/procedures')
   })
 
   it("passes the API's own refusal through, which names the procedures container", async () => {
@@ -210,6 +210,6 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(403, 'PROCEDURES_OUTSIDE_GRANT', message)), { principal: 'oauth' })
     const { text, isError } = await h.call('procedure_list', {})
     expect(isError).toBe(true)
-    expect(text).toBe(`Mnemo API error (403): ${message}`)
+    expect(text).toBe(`Galdo API error (403): ${message}`)
   })
 })

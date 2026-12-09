@@ -271,7 +271,7 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? 8787)
   const server = createMcpHttpServer()
-  server.listen(port, () => process.stdout.write(`Mnemo MCP HTTP listening on :${port}\n`))
+  server.listen(port, () => process.stdout.write(`Galdo MCP HTTP listening on :${port}\n`))
   const shutdown = (): void => {
     server.close(() => process.exit(0))
   }

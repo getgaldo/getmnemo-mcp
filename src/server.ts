@@ -28,6 +28,8 @@ import {
   formatPersonalApiError,
   isPersonalTool,
 } from './personal-tools.js'
+import { annotate } from './tool-annotations.js'
+import { apiErrorText } from './api-error-text.js'
 
 /** Advertised in the MCP initialize handshake; pinned to package.json by server.test.ts. */
 export const SERVER_VERSION = '0.4.0'
@@ -200,7 +202,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_search',
     description:
-      'Search the Mnemo memory store for facts relevant to a query. Returns ranked results (the `results` array) with content, score, and source citations. Use this BEFORE answering any question that might require remembered context.',
+      "Search the notes and documents saved in this Galdo workspace for a query. Returns ranked results (the `results` array) with content, score and source citations. Use it when the user's question is about their team's saved knowledge. For how the team does a task, prefer procedure_ask.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -237,7 +239,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_answer',
     description:
-      'Ask a natural-language question and get a synthesized answer WITH citations from the memory store — the cited-answer pipeline, not raw chunks. Use memory_search when you want raw facts to reason over yourself; use memory_answer when you want the reading done for you. mode "fast" answers in ~1-2s; default "full" runs the deep pipeline.',
+      'Ask a question and get one written answer, with citations, from the notes and documents saved in this Galdo workspace. Use memory_search when you want raw facts to reason over yourself; use memory_answer when you want the reading done for you. mode "fast" answers in ~1-2s; default "full" runs the deep pipeline.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -261,7 +263,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_add',
     description:
-      'Store a new atomic fact in long-term memory. Use this whenever the user reveals durable preferences, facts about themselves, or context that should persist across sessions. Set polarity: "negative" when storing a hard constraint or prohibition.',
+      'Save one short note (a single fact, decision or rule) to this Galdo workspace. Use only when the user asks to save or remember something. Set polarity: "negative" when the note is a hard constraint or prohibition.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -283,7 +285,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_update',
     description:
-      "Update an existing memory's content or metadata. Use when a previously-stored fact is no longer accurate.",
+      "Change a saved note's content or metadata; the old content is replaced. Use when the user asks to correct a note that is no longer accurate.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -304,7 +306,7 @@ const MEMORY_TOOLS: Tool[] = [
   },
   {
     name: 'memory_get',
-    description: 'Fetch one memory by ID within the configured tenant container.',
+    description: 'Fetch one saved note by id (from memory_search or memory_list).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -317,7 +319,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_delete',
     description:
-      'Delete a memory by ID. Use only when the user explicitly asks to forget something or when a fact is permanently invalid.',
+      'Delete a saved note by id. Use only when the user asks to delete or forget it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -342,7 +344,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_list',
     description:
-      'List memories in the workspace with cursor pagination. Useful for review/debug; prefer memory_search for retrieval.',
+      'List the saved notes in this workspace, newest first, with cursor pagination. Prefer memory_search to find something specific.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -355,7 +357,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'document_add',
     description:
-      'Ingest a raw source document (transcript, page, note, email — up to 500,000 characters) into memory. Extraction runs asynchronously: the response includes a jobId (poll it with job_status where available; the job completes on its own either way). Use memory_add instead for a single atomic fact.',
+      'Add a document the user provides (a page, note, email or transcript, up to 500,000 characters) to this Galdo workspace, where it is split into searchable notes. Use only when the user asks to add or import it. Processing runs in the background: the response includes a jobId (check it with job_status where available; it finishes on its own either way). Use memory_add instead for a single short note.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -399,7 +401,7 @@ const MEMORY_TOOLS: Tool[] = [
  */
 const API_KEY_ONLY_MEMORY_TOOLS = new Set(['memory_restore', 'job_status'])
 
-/** Tools visible to a session: every memory tool, the personal tools its principal may call, and the procedure tools. */
+/** Tools visible to a session, with titles and hints: the procedure tools, every memory tool, and the personal tools its principal may call. */
 export function toolsForPrincipal(principal: ServerPrincipal): Tool[] {
   const memory =
     principal === 'oauth'
@@ -409,7 +411,8 @@ export function toolsForPrincipal(principal: ServerPrincipal): Tool[] {
     principal === 'oauth'
       ? PERSONAL_TOOLS.filter((t) => isPersonalTool(t.name) && PERSONAL_TOOL_INFO[t.name].oauth)
       : PERSONAL_TOOLS
-  return [...memory, ...personal, ...PROCEDURE_TOOLS]
+  // Procedures first: they are what most connections are for.
+  return [...PROCEDURE_TOOLS, ...memory, ...personal].map(annotate)
 }
 
 export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}): Server {
@@ -417,7 +420,7 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
   const principal = options.principal ?? 'api_key'
   const tools = toolsForPrincipal(principal)
   const server = new Server(
-    { name: 'getmnemo', version: SERVER_VERSION },
+    { name: 'galdo', title: 'Galdo', version: SERVER_VERSION },
     { capabilities: { tools: {} } },
   )
 
@@ -485,7 +488,7 @@ function requestedContainer(args: unknown): string | undefined {
 }
 
 /**
- * Turn a Mnemo API error into a clear MCP tool message. Container-scope
+ * Turn a Galdo API error into a clear MCP tool message. Container-scope
  * failures (403 out-of-scope, 400 write-needs-container) get actionable text
  * instead of a raw status dump.
  */
@@ -498,7 +501,7 @@ function formatApiError(err: MnemoApiError, container: string | undefined): stri
   if (err.status === 400 && container === undefined && /container/i.test(err.message)) {
     return 'This connection covers multiple containers — pass `container` to target one (e.g. when adding a memory).'
   }
-  return `Mnemo API error (${err.status}): ${err.message}`
+  return apiErrorText(err)
 }
 
 async function dispatch(

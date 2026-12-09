@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Changed
+- **Every tool has a title and safety hints** (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint: false`), so clients can tell reads from
+  writes and ask before deleting. Claude's connector directory requires them.
+- **Tool text says Galdo.** Descriptions, the server name in the handshake
+  (`galdo`) and error messages (`Galdo API error (...)`) no longer use the
+  former name. Tool names are unchanged, so existing connections keep working.
+- **Write tools run only when the user asks.** `memory_add`, `document_add`,
+  `memory_update` and `memory_delete` descriptions no longer tell the model to
+  save or search on its own.
+- **Procedure tools are listed first**, with descriptions that say what they
+  give the user.
+- **A server-side API failure (5xx) says it is temporary** and to try again,
+  instead of passing on a bare status text.
+
 ### Security
 - **zod 4.6.7** (zod 3.x carries a high advisory fixed only in 4.6.6+), vitest 4
   for development. Tool input schemas are unchanged. Two things a client may

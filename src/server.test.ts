@@ -37,3 +37,44 @@ describe('toolsForPrincipal', () => {
     }
   })
 })
+
+describe('tool listing for directory clients', () => {
+  const all = [...toolsForPrincipal('api_key'), ...toolsForPrincipal('oauth')]
+
+  it('gives every tool a title and both safety hints', () => {
+    for (const tool of all) {
+      expect(tool.title, tool.name).toEqual(expect.any(String))
+      expect(tool.annotations?.title, tool.name).toBe(tool.title)
+      expect(typeof tool.annotations?.readOnlyHint, tool.name).toBe('boolean')
+      expect(typeof tool.annotations?.destructiveHint, tool.name).toBe('boolean')
+    }
+  })
+
+  it('marks reads read-only and deletes destructive', () => {
+    const byName = new Map(all.map((t) => [t.name, t.annotations]))
+    for (const name of ['procedure_list', 'procedure_get', 'procedure_ask', 'procedure_suggest', 'memory_search', 'memory_answer', 'memory_get', 'memory_list']) {
+      expect(byName.get(name)?.readOnlyHint, name).toBe(true)
+      expect(byName.get(name)?.destructiveHint, name).toBe(false)
+    }
+    for (const name of ['memory_delete', 'memory_update', 'memory_merge']) {
+      expect(byName.get(name)?.readOnlyHint, name).toBe(false)
+      expect(byName.get(name)?.destructiveHint, name).toBe(true)
+    }
+    for (const name of ['memory_add', 'document_add']) {
+      expect(byName.get(name)?.readOnlyHint, name).toBe(false)
+    }
+  })
+
+  it('keeps the former product name out of tool text', () => {
+    for (const tool of all) expect(JSON.stringify(tool), tool.name).not.toMatch(/mnemo/i)
+  })
+
+  it('lists the procedure tools first', () => {
+    expect(toolsForPrincipal('oauth').slice(0, 4).map((t) => t.name)).toEqual([
+      'procedure_list',
+      'procedure_get',
+      'procedure_ask',
+      'procedure_suggest',
+    ])
+  })
+})
