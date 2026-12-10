@@ -6,18 +6,21 @@
  * All four are open to hosted OAuth sessions and API keys alike. An OAuth
  * connection limited to some containers reaches them only when its grant
  * includes the `procedures:workspace` container; the API answers 403
- * PROCEDURES_OUTSIDE_GRANT otherwise. Scopes: memories:read to list and
- * read and to suggest, search:read to ask (both on MCP connections by default).
+ * PROCEDURES_OUTSIDE_GRANT otherwise. All four need procedures:read; a
+ * connection made before that scope existed holds it through memories:read
+ * or search:read (the API's introspection says so).
  */
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 
-import { MnemoApiClient, MnemoApiError } from './api-client.js'
-import { apiErrorText } from './api-error-text.js'
+import { MnemoApiClient } from './api-client.js'
 
 export const PROCEDURE_TOOL_NAMES = ['procedure_list', 'procedure_get', 'procedure_ask', 'procedure_suggest'] as const
 export type ProcedureToolName = (typeof PROCEDURE_TOOL_NAMES)[number]
+
+/** The scope every procedure tool needs. */
+export const PROCEDURES_READ_SCOPE = 'procedures:read'
 
 export function isProcedureTool(name: string): name is ProcedureToolName {
   return (PROCEDURE_TOOL_NAMES as readonly string[]).includes(name)
@@ -66,7 +69,7 @@ const ProcedureSuggestInput = z.object({
 export const PROCEDURE_TOOLS: Tool[] = [
   {
     name: 'procedure_list',
-    description: `List the step-by-step procedures this Galdo workspace has published: how the team's experienced people actually do a task, learned from their work in the browser. Most recently seen first: title, app, how often and by how many people it was seen, step count and current version. Cursor-paginated. Requires memories:read. ${GRANT_NOTE}`,
+    description: `List the step-by-step procedures this Galdo workspace has published: how the team's experienced people actually do a task, learned from their work in the browser. Most recently seen first: title, app, how often and by how many people it was seen, step count and current version. Cursor-paginated. Requires procedures:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -78,7 +81,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_get',
-    description: `Read one published procedure so it can be followed step by step: its version history with what changed, and steps[], its current steps as you follow them. Each step has its text, and where it is done when known: action (click, submit or change), page (route shape, e.g. /tickets/:id/edit), target (the control's role and visible name), field (what a change step sets, never the value), and branches ("if X, then Y" after that step). Those fields are null where the procedure does not know. Requires memories:read. ${GRANT_NOTE}`,
+    description: `Read one published procedure so it can be followed step by step: its version history with what changed, and steps[], its current steps as you follow them. Each step has its text, and where it is done when known: action (click, submit or change), page (route shape, e.g. /tickets/:id/edit), target (the control's role and visible name), field (what a change step sets, never the value), and branches ("if X, then Y" after that step). Those fields are null where the procedure does not know. Requires procedures:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Procedure id from procedure_list.' } },
@@ -87,7 +90,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_ask',
-    description: `Ask how the team handles a task or case (for example "how do we process a refund over $500?"). Answered from the workspace's published procedures only, with citations; abstained=true means no procedure covers it (do not guess). Requires search:read. ${GRANT_NOTE}`,
+    description: `Ask how the team handles a task or case (for example "how do we process a refund over $500?"). Answered from the workspace's published procedures only, with citations; abstained=true means no procedure covers it (do not guess). Requires procedures:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { q: { type: 'string', maxLength: 500, description: 'The question.' } },
@@ -96,7 +99,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_suggest',
-    description: `Which published procedure you are in, from the page you are on and the buttons and fields you last used: at is the step you just did, next the one to do now (null when at was the last), both shaped as procedure_get's steps[]. Rules only, no model. abstained=true (with a reason: no_procedures, too_few_matches, ambiguous) means it cannot tell: do not guess. Requires memories:read. ${GRANT_NOTE}`,
+    description: `Which published procedure you are in, from the page you are on and the buttons and fields you last used: at is the step you just did, next the one to do now (null when at was the last), both shaped as procedure_get's steps[]. Rules only, no model. abstained=true (with a reason: no_procedures, too_few_matches, ambiguous) means it cannot tell: do not guess. Requires procedures:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -138,14 +141,4 @@ export async function dispatchProcedureTool(
       return api.suggestProcedure({ ...input, url: `${page.origin}${page.pathname}` })
     }
   }
-}
-
-/**
- * The API's own message for a refusal: it names the procedures container,
- * which the generic container text would not. Only procedure_get's 404 means
- * "no such procedure"; on the others it is an API without the routes.
- */
-export function formatProcedureApiError(err: MnemoApiError, name: ProcedureToolName): string {
-  if (err.status === 404 && name === 'procedure_get') return 'No published procedure with that id.'
-  return apiErrorText(err)
 }

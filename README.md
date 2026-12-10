@@ -49,10 +49,10 @@ only, published procedures only, and the same for every caller.
 
 | Tool | What it does | Scope |
 |---|---|---|
-| `procedure_list` | The workspace's published procedures, most recently seen first, optionally for one app. | `memories:read` |
-| `procedure_get` | One procedure's version history, and `steps[]`: each current step with where it is done when known (action, page shape, the control's role and name, or the field a change sets; never a value) and the conditions after it. | `memories:read` |
-| `procedure_ask` | "How do we do X here?", answered from published procedures with citations. `abstained: true` means none covers it. | `search:read` |
-| `procedure_suggest` | "Which procedure am I in, and what's next?", from the page you are on and the buttons and fields you last used. Rules only, no model. `abstained: true` (with a reason) means it cannot tell. | `memories:read` |
+| `procedure_list` | The workspace's published procedures, most recently seen first, optionally for one app. | `procedures:read` (or `memories:read` / `search:read` on keys and connections made before it) |
+| `procedure_get` | One procedure's version history, and `steps[]`: each current step with where it is done when known (action, page shape, the control's role and name, or the field a change sets; never a value) and the conditions after it. | `procedures:read` (or `memories:read` / `search:read` on keys and connections made before it) |
+| `procedure_ask` | "How do we do X here?", answered from published procedures with citations. `abstained: true` means none covers it. | `procedures:read` (or `memories:read` / `search:read` on keys and connections made before it) |
+| `procedure_suggest` | "Which procedure am I in, and what's next?", from the page you are on and the buttons and fields you last used. Rules only, no model. `abstained: true` (with a reason) means it cannot tell. | `procedures:read` (or `memories:read` / `search:read` on keys and connections made before it) |
 
 On a self-hosted install with a local model, `procedure_ask` and
 `memory_answer` can take minutes. Set `GETMNEMO_MODEL_TIMEOUT_MS` to how long

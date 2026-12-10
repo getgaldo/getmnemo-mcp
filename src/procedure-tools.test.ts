@@ -96,7 +96,7 @@ describe('procedure tools', () => {
     expect(fetchImpl.mock.calls[0]![0]).toBe('https://api.example.com/v1/procedures?limit=25')
     const bad = await h.call('procedure_list', { app: 'Acme Zendesk' })
     expect(bad.isError).toBe(true)
-    expect(bad.text).toContain('Invalid arguments: app')
+    expect(bad.text).toContain('Invalid arguments for procedure_list: app')
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
@@ -162,7 +162,7 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(404, undefined, 'Cannot POST /v1/procedures/suggest')))
     const missing = await h.call('procedure_suggest', { url: 'https://acme.zendesk.com/', recentLabels: ['Save'] })
     expect(missing.isError).toBe(true)
-    expect(missing.text).toBe('Galdo API error (404): Cannot POST /v1/procedures/suggest')
+    expect(missing.text).toBe('procedure_suggest: Galdo could not find what was asked for (404): Cannot POST /v1/procedures/suggest')
     await h.close()
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(403, 'PROCEDURES_OUTSIDE_GRANT', 'This connection does not cover the procedures container (procedures:workspace).')), { principal: 'oauth' })
     const outside = await h.call('procedure_suggest', { url: 'https://acme.zendesk.com/', recentLabels: ['Save'] })
@@ -174,7 +174,7 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(404, undefined, 'Procedure not found')))
     const { text, isError } = await h.call('procedure_get', { id: PROCEDURE })
     expect(isError).toBe(true)
-    expect(text).toBe('No published procedure with that id.')
+    expect(text).toBe('procedure_get: No published procedure with that id. Use procedure_list to find one.')
   })
 
   it('procedure_ask posts the question and returns the answer with abstained and citations', async () => {
@@ -202,7 +202,7 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(404, undefined, 'Cannot GET /v1/procedures')))
     const { text, isError } = await h.call('procedure_list', {})
     expect(isError).toBe(true)
-    expect(text).toBe('Galdo API error (404): Cannot GET /v1/procedures')
+    expect(text).toBe('procedure_list: Galdo could not find what was asked for (404): Cannot GET /v1/procedures')
   })
 
   it("passes the API's own refusal through, which names the procedures container", async () => {
@@ -210,6 +210,6 @@ describe('procedure tools', () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(403, 'PROCEDURES_OUTSIDE_GRANT', message)), { principal: 'oauth' })
     const { text, isError } = await h.call('procedure_list', {})
     expect(isError).toBe(true)
-    expect(text).toBe(`Galdo API error (403): ${message}`)
+    expect(text).toBe(`procedure_list was refused by Galdo (403 PROCEDURES_OUTSIDE_GRANT): ${message}`)
   })
 })

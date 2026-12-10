@@ -64,6 +64,25 @@ export function oauthIdentifiersFor(host: string | undefined, env: EnvLike = pro
   }
 }
 
+/**
+ * What a connection may be granted, procedures first. Advertised in the
+ * protected-resource metadata and in a 401's WWW-Authenticate `scope`,
+ * which is what Claude asks for (it adds offline_access itself when the
+ * authorization server lists it).
+ */
+export const MCP_SCOPES = ['procedures:read', 'memories:read', 'memories:write', 'memories:delete', 'search:read'] as const
+
+/** RFC 9728 3.1: the metadata of https://<host>/mcp is also found at this path-suffixed URL. */
+const PROTECTED_RESOURCE_PATHS: ReadonlySet<string> = new Set([
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/mcp',
+])
+
+function grantScopesOf(record: Record<string, unknown>): string[] | undefined {
+  const scopes = record.scopes
+  return Array.isArray(scopes) ? scopes.filter((scope): scope is string => typeof scope === 'string') : undefined
+}
+
 function bearerToken(req: IncomingMessage): string | undefined {
   const authorization = req.headers.authorization
   if (authorization?.startsWith('Bearer ')) return authorization.slice(7).trim() || undefined
@@ -156,13 +175,13 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
       return
     }
     const oauth = oauthIdentifiersFor(req.headers.host, env)
-    if (url.pathname === '/.well-known/oauth-protected-resource') {
+    if (PROTECTED_RESOURCE_PATHS.has(url.pathname)) {
       // Varies by Host (legacy hosts get their own resource), so caches must key on it.
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=300', vary: 'Host' })
       res.end(JSON.stringify({
         resource: oauth.resource,
         authorization_servers: [oauth.authorizationServer],
-        scopes_supported: ['memories:read', 'memories:write', 'memories:delete', 'search:read'],
+        scopes_supported: MCP_SCOPES,
         bearer_methods_supported: ['header'],
       }))
       return
@@ -179,7 +198,7 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
 
     const credential = bearerToken(req)
     if (!credential) {
-      res.setHeader('WWW-Authenticate', `Bearer realm="mcp", scope="memories:read memories:write memories:delete search:read", resource_metadata="${oauth.resourceMetadataUrl}"`)
+      res.setHeader('WWW-Authenticate', `Bearer realm="mcp", scope="${MCP_SCOPES.join(' ')}", resource_metadata="${oauth.resourceMetadataUrl}"`)
       reject(res, 401, 'OAuth authorization is required. Connect this MCP server from a client that supports remote OAuth.')
       return
     }
@@ -188,6 +207,7 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
     // `undefined` default container is valid for OAuth all/multi-container
     // grants (the API resolves scope from the grant + per-call header).
     let container: ContainerScope | undefined
+    let grantScopes: string[] | undefined
     const isOAuthToken = credential.split('.').length === 3
     if (isOAuthToken) {
       let introspection: Response
@@ -217,12 +237,14 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
         return
       }
       if (!identity || typeof identity !== 'object') {
-        reject(res, 401, 'Invalid MCP authorization response.')
+        // A malformed introspection answer is the API misbehaving, not a bad token: temporary.
+        unavailable(res)
         return
       }
       const record = identity as Record<string, unknown>
       workspaceId = typeof record.tenantId === 'string' ? record.tenantId : undefined
       container = workspaceId ? pinnedContainerFromGrant(record) : undefined
+      grantScopes = grantScopesOf(record)
       // OAuth requires only a workspace; the container may be unset (all/multi
       // grant). A write with no per-call container then gets the API's friendly
       // "specify a target container" error at tool time — NOT a setup failure.
@@ -248,7 +270,7 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
     // API denies MCP tokens on every cross-container route.
     const server = createServer(
       { baseUrl: apiUrl, apiKey: credential, workspaceId, container, modelTimeoutMs },
-      { principal: isOAuthToken ? 'oauth' : 'api_key' },
+      isOAuthToken ? { principal: 'oauth', grantScopes } : { principal: 'api_key' },
     )
     await server.connect(transport)
     await transport.handleRequest(req, res)
@@ -260,7 +282,7 @@ export function createMcpHttpServer(env: EnvLike = process.env) {
   const httpServer = createHttpServer((req, res) => {
     handle(req, res).catch((error: unknown) => {
       process.stderr.write(`MCP request failed: ${error instanceof Error ? error.message : String(error)}\n`)
-      if (!res.headersSent) reject(res, 500, 'Internal error.')
+      if (!res.headersSent) reject(res, 500, 'The Galdo MCP server hit an unexpected error with this request. Try again; if it keeps failing, reconnect Galdo.')
       else res.destroy()
     })
   })
