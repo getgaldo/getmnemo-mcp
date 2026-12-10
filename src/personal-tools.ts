@@ -18,7 +18,6 @@ import { ErrorCode, McpError, type Tool } from '@modelcontextprotocol/sdk/types.
 import { z } from 'zod'
 
 import { MnemoApiClient, MnemoApiError } from './api-client.js'
-import { apiErrorText } from './api-error-text.js'
 import type { CreatePersonInput, PersonRecord, UpdatePersonInput } from './personal-types.js'
 
 const CONTAINER_DESCRIPTION =
