@@ -153,6 +153,12 @@ describe('role and scope refusals', () => {
     },
   )
 
+  it.each([['memories:read'], ['search:read']])('lets a procedure tool through on %s alone (an API from before procedures:read)', async (scope) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({ items: [], nextCursor: null }, 200))
+    const { isError } = await call(fetchImpl, 'procedure_list', {}, { principal: 'oauth', grantScopes: [scope] })
+    expect(isError).toBe(false)
+  })
+
   it('lets a procedure tool through when the grant holds procedures:read', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json({ items: [], nextCursor: null }, 200))
     const { isError } = await call(fetchImpl, 'procedure_list', {}, { principal: 'oauth', grantScopes: ['procedures:read'] })

@@ -463,7 +463,7 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
         ],
       }
     }
-    if (isProcedureTool(name) && options.grantScopes && !options.grantScopes.includes(PROCEDURES_READ_SCOPE)) {
+    if (isProcedureTool(name) && options.grantScopes && !holdsProceduresRead(options.grantScopes)) {
       return { isError: true, content: [{ type: 'text', text: missingScopeText(name, [PROCEDURES_READ_SCOPE]) }] }
     }
     try {
@@ -485,6 +485,16 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
   })
 
   return server
+}
+
+/**
+ * procedures:read, or the memories:read / search:read that read procedures
+ * before it existed. The API treats those as procedures:read too, and an API
+ * from before procedures:read existed never lists it, so either deploy order
+ * keeps procedure tools working.
+ */
+function holdsProceduresRead(scopes: readonly string[]): boolean {
+  return scopes.some((scope) => scope === PROCEDURES_READ_SCOPE || scope === 'memories:read' || scope === 'search:read')
 }
 
 /** Extract the per-call `container` tag from raw tool args, if any. */
