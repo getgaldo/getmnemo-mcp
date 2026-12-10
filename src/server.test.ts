@@ -70,6 +70,14 @@ describe('tool listing for directory clients', () => {
     for (const tool of all) expect(JSON.stringify(tool), tool.name).not.toMatch(/mnemo/i)
   })
 
+  // Directory policy: a tool description says what the tool does and returns,
+  // never how the model should behave or which other tool to pick.
+  it('keeps model-behaviour instructions out of the tool descriptions Claude sees', () => {
+    for (const tool of toolsForPrincipal('oauth')) {
+      expect(tool.description, tool.name).not.toMatch(/\bprefer\b|do not guess|use (it |only )?when|instead\b/i)
+    }
+  })
+
   it('lists the procedure tools first', () => {
     expect(toolsForPrincipal('oauth').slice(0, 4).map((t) => t.name)).toEqual([
       'procedure_list',
