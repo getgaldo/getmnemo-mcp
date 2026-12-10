@@ -515,6 +515,7 @@ describe('introspection failures', () => {
     ['the API is down (502)', async () => new Response('bad gateway', { status: 502 })],
     ['the API rate limits it (429)', async () => new Response('{"message":"Too many requests"}', { status: 429 })],
     ['the API answers something that is not JSON', async () => new Response('<html>', { status: 200 })],
+    ['the API answers JSON null', async () => new Response('null', { status: 200 })],
   ])('answers 503 with Retry-After when %s, and keeps serving', async (_label, introspect) => {
     vi.stubGlobal('fetch', vi.fn(introspect))
 

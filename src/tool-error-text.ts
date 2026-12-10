@@ -34,7 +34,24 @@ const ROLE_WORDS: Readonly<Record<string, string>> = {
   billing: 'Billing',
 }
 
-const RECONNECT = "Disconnect Galdo in Claude's connector settings and connect it again, allowing that permission."
+/** What to do about a missing permission or a refused sign-in: a Claude connection reconnects, an API key is changed. */
+interface Advice { grant: string; signIn: string; retry: string }
+
+const OAUTH_ADVICE: Advice = {
+  grant: "Disconnect Galdo in Claude's connector settings and connect it again, allowing that permission.",
+  signIn: "Reconnect Galdo in Claude's connector settings.",
+  retry: "Try again; if it keeps failing, reconnect Galdo in Claude's connector settings.",
+}
+
+const API_KEY_ADVICE: Advice = {
+  grant: 'Give the API key that scope in the Galdo dashboard (Settings → API keys), or use a key that has it.',
+  signIn: 'Check that the Galdo API key is still valid (Settings → API keys).',
+  retry: 'Try again; if it keeps failing, check the Galdo API key and the server configuration.',
+}
+
+function adviceFor(principal: 'api_key' | 'oauth' | undefined): Advice {
+  return principal === 'api_key' ? API_KEY_ADVICE : OAUTH_ADVICE
+}
 
 function roleWord(role: unknown): string | undefined {
   return typeof role === 'string' ? (ROLE_WORDS[role] ?? role) : undefined
@@ -52,14 +69,14 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
-/** "MCP token missing required scope(s): a, b" from an API without codes. */
+/** "MCP token missing required scope(s): a, b" from an API without codes; only scope-shaped words. */
 function scopesFromLegacyMessage(message: string): string[] {
   const match = /missing required scope\(s\):\s*(.+)$/i.exec(message)
-  return match?.[1] ? match[1].split(/[,\s]+/).filter(Boolean) : []
+  return match?.[1] ? match[1].split(/[,\s]+/).map((word) => word.replace(/\.$/, '')).filter((word) => /^[a-z_]+(?::[a-z_*]+)+$/.test(word)) : []
 }
 
 /** A role too low for the tool, or a permission this connection was never given. */
-function scopeRefusal(tool: string, err: MnemoApiError): string | undefined {
+function scopeRefusal(tool: string, err: MnemoApiError, advice: Advice): string | undefined {
   const coded = bodyField(err, 'code') === 'INSUFFICIENT_SCOPE'
   const missing = coded ? stringList(bodyField(err, 'missingScopes')) : scopesFromLegacyMessage(err.message)
   if (!coded && missing.length === 0) return undefined
@@ -68,20 +85,23 @@ function scopeRefusal(tool: string, err: MnemoApiError): string | undefined {
     const current = roleWord(bodyField(err, 'role'))
     return `${tool} needs the ${required} role or higher in this Galdo workspace${current ? ` (your role is ${current})` : ''}. Ask a workspace owner or admin to change your role.`
   }
-  if (missing.length === 0) return `${tool} needs a permission this Galdo connection was not given. ${RECONNECT}`
-  return `${tool} needs permission to ${scopeWords(missing)}, which this Galdo connection was not given. ${RECONNECT}`
+  if (missing.length === 0) return `${tool} needs a permission this Galdo connection was not given. ${advice.grant}`
+  return `${tool} needs permission to ${scopeWords(missing)}, which this Galdo connection was not given. ${advice.grant}`
 }
 
 const MEMORY_READ_DENIED_TEXT = /only workspace owners and admins can read/i
 
-function forbiddenText(tool: string, err: MnemoApiError, container: string | undefined): string {
-  const scope = scopeRefusal(tool, err)
+/** A 403 for a container outside the connection's allowed set (the API has no code for it yet). */
+const CONTAINER_REFUSAL = /outside this MCP grant|allowed set|container[^.]*(not allowed|not in|outside)/i
+
+function forbiddenText(tool: string, err: MnemoApiError, container: string | undefined, advice: Advice): string {
+  const scope = scopeRefusal(tool, err, advice)
   if (scope) return scope
-  if (bodyField(err, 'code') === 'MEMORY_READ_DENIED' || MEMORY_READ_DENIED_TEXT.test(err.message)) {
+  if (!tool.startsWith('procedure_') && (bodyField(err, 'code') === 'MEMORY_READ_DENIED' || MEMORY_READ_DENIED_TEXT.test(err.message))) {
     const current = roleWord(bodyField(err, 'role'))
     return `${tool} needs an Owner or Admin role in this Galdo workspace${current ? ` (your role is ${current})` : ''}: only owners and admins can read saved notes. Procedures stay open to every member (procedure_list, procedure_ask).`
   }
-  if (/outside this MCP grant|allowed set/i.test(err.message) || (container !== undefined && /container/i.test(err.message))) {
+  if (err.code === undefined && CONTAINER_REFUSAL.test(err.message)) {
     return container
       ? `${tool}: container '${container}' is not one this Galdo connection may use. Leave out \`container\`, or reconnect Galdo and allow that container.`
       : `${tool}: this request reaches outside the containers this Galdo connection may use. Reconnect Galdo and allow the container it needs.`
@@ -100,13 +120,13 @@ const NOT_FOUND: Readonly<Record<string, string>> = {
   procedure_get: 'No published procedure with that id. Use procedure_list to find one.',
 }
 
-function apiText(tool: string, err: MnemoApiError, container: string | undefined): string {
+function apiText(tool: string, err: MnemoApiError, container: string | undefined, advice: Advice): string {
   const code = err.code ? ` ${err.code}` : ''
   switch (true) {
     case err.status === 401:
-      return `${tool}: Galdo no longer accepts this connection's sign-in (it was disconnected or has expired). Reconnect Galdo in Claude's connector settings.`
+      return `${tool}: Galdo no longer accepts this connection's sign-in (it was disconnected or has expired). ${advice.signIn}`
     case err.status === 403:
-      return forbiddenText(tool, err, container)
+      return forbiddenText(tool, err, container, advice)
     case err.status === 404:
       return NOT_FOUND[tool] ? `${tool}: ${NOT_FOUND[tool]}` : `${tool}: Galdo could not find what was asked for (404${code}): ${err.message}`
     case err.status === 400 && container === undefined && /container/i.test(err.message):
@@ -143,9 +163,10 @@ function isNetworkFailure(err: unknown): boolean {
 export function toolErrorText(
   tool: string,
   err: unknown,
-  options: { container?: string; apiText?: (err: MnemoApiError) => string | undefined } = {},
+  options: { container?: string; principal?: 'api_key' | 'oauth'; apiText?: (err: MnemoApiError) => string | undefined } = {},
 ): string {
-  if (err instanceof MnemoApiError) return options.apiText?.(err) ?? apiText(tool, err, options.container)
+  const advice = adviceFor(options.principal)
+  if (err instanceof MnemoApiError) return options.apiText?.(err) ?? apiText(tool, err, options.container, advice)
   if (err instanceof z.ZodError) {
     return `Invalid arguments for ${tool}: ${err.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')}`
   }
@@ -156,10 +177,10 @@ export function toolErrorText(
     return `${tool}: the Galdo MCP server could not reach the Galdo API just now. Try again in a minute.`
   }
   const detail = err instanceof Error && err.message ? `: ${err.message}` : ''
-  return `${tool} failed unexpectedly${detail}. Try again; if it keeps failing, reconnect Galdo in Claude's connector settings.`
+  return `${tool} failed unexpectedly${detail}. ${advice.retry}`
 }
 
 /** The missing-scope text for a tool refused before any API call. */
 export function missingScopeText(tool: string, scopes: readonly string[]): string {
-  return `${tool} needs permission to ${scopeWords(scopes)}, which this Galdo connection was not given. ${RECONNECT}`
+  return `${tool} needs permission to ${scopeWords(scopes)}, which this Galdo connection was not given. ${OAUTH_ADVICE.grant}`
 }

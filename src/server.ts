@@ -475,6 +475,7 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
       if (err instanceof McpError) throw err
       const message = toolErrorText(name, err, {
         container: requestedContainer(args),
+        principal,
         ...(isPersonalTool(name) ? { apiText: (apiErr: MnemoApiError) => formatPersonalApiError(apiErr, name) } : {}),
       })
       return {

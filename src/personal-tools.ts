@@ -529,7 +529,7 @@ export async function dispatchPersonalTool(
  * Tool-error text for a personal-memory tool. Names the deployment flag on
  * 503 FEATURE_DISABLED, the scope(s) on 403, and surfaces stable codes.
  */
-export function formatPersonalApiError(err: MnemoApiError, name: PersonalToolName): string {
+export function formatPersonalApiError(err: MnemoApiError, name: PersonalToolName): string | undefined {
   const info = PERSONAL_TOOL_INFO[name]
   const scopes = info.scopes.join(' + ')
   const code = err.code ? ` ${err.code}` : ''
@@ -543,10 +543,13 @@ export function formatPersonalApiError(err: MnemoApiError, name: PersonalToolNam
     if (/scope/i.test(err.message)) {
       return `Galdo API error (403): the API key lacks a required scope — ${name} needs ${scopes}. ${err.message}`
     }
-    return `Galdo API error (403${code}): ${err.message}`
+    if (err.code !== undefined) return `Galdo API error (403${code}): ${err.message}`
+    return undefined
   }
   if (err.status === 400 && err.code === 'CONTAINER_TAG_REQUIRED') {
     return `Galdo API error (400 CONTAINER_TAG_REQUIRED): this connection has no default container — pass \`container\` to target one. ${err.message}`
   }
-  return apiErrorText(err, code)
+  // Codes the personal routes emit (PERSON_NOT_FOUND, NOT_A_REMINDER, ...) stay visible; everything else gets the shared text.
+  if (err.code !== undefined) return `${name}: Galdo API error (${err.status}${code}): ${err.message}`
+  return undefined
 }

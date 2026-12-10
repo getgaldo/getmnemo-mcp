@@ -184,3 +184,47 @@ describe('other specific failures', () => {
     expect((await call(fetchImpl, 'memory_update')).text).toMatch(/^memory_update: Galdo API error \(500\): Galdo could not complete this request right now\. If it was a save or change, check/)
   })
 })
+
+describe('more failure shapes', () => {
+  const withBody = (status: number, body: Record<string, unknown>) => vi.fn<typeof fetch>().mockResolvedValue(json({ statusCode: status, ...body }, status))
+
+  it('a container outside the grant, with and without `container`', async () => {
+    const outside = { message: 'access_denied: requested container is outside this MCP grant' }
+    expect((await call(withBody(403, outside), 'memory_search', { query: 'x', container: 'team:x' })).text).toMatch(/^memory_search: container 'team:x' is not one this Galdo connection may use/)
+    expect((await call(withBody(403, outside), 'memory_search')).text).toMatch(/^memory_search: this request reaches outside the containers/)
+  })
+
+  it('a coded 403 that mentions a container is passed on, not called a container problem', async () => {
+    const { text } = await call(withBody(403, { code: 'PROCEDURES_OUTSIDE_GRANT', message: 'This connection does not cover the procedures container.' }), 'memory_search', { query: 'x', container: 'team:x' })
+    expect(text).toBe('memory_search was refused by Galdo (403 PROCEDURES_OUTSIDE_GRANT): This connection does not cover the procedures container.')
+  })
+
+  it('a write on a multi-container connection asks for `container`', async () => {
+    const { text } = await call(withBody(400, { message: 'invalid_request: specify a target container via the X-Mnemo-Container header' }), 'memory_add')
+    expect(text).toBe('memory_add: this connection covers several containers. Pass `container` to say which one (e.g. when saving a note).')
+  })
+
+  it.each([
+    [409, { message: 'Memory is protected' }, 'memory_update: Memory is protected'],
+    [413, { message: 'Payload Too Large' }, 'memory_add: the content is too large for Galdo to accept. Send less at once.'],
+    [422, { message: 'content must be shorter' }, 'memory_add: Galdo could not accept these arguments (422): content must be shorter'],
+  ])('a %s', async (status, body, expected) => {
+    const tool = expected.split(':')[0] ?? ''
+    expect((await call(withBody(status, body), tool)).text).toBe(expected)
+  })
+
+  it('reads the missing scope out of an older message ending in a full stop', async () => {
+    const { text } = await call(withBody(403, { message: 'MCP token missing required scope(s): memories:write.' }), 'memory_add')
+    expect(text).toContain('"add and change notes" (memories:write)')
+  })
+
+  it('tells an API-key session to fix its key, not to reconnect Claude', async () => {
+    const { text } = await call(withBody(401, { message: 'Unauthorized' }), 'memory_search', { query: 'x' }, { principal: 'api_key' })
+    expect(text).toBe("memory_search: Galdo no longer accepts this connection's sign-in (it was disconnected or has expired). Check that the Galdo API key is still valid (Settings → API keys).")
+  })
+
+  it('gives a personal tool the shared text when its own formatter has nothing special to say', async () => {
+    const { text } = await call(withBody(401, { message: 'Unauthorized' }), 'people_list', {}, { principal: 'api_key' })
+    expect(text).toMatch(/^people_list: Galdo no longer accepts this connection's sign-in/)
+  })
+})
