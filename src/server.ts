@@ -210,7 +210,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_search',
     description:
-      "Search the notes and documents saved in this Galdo workspace for a query. Returns ranked results (the `results` array) with content, score and source citations. Use it when the user's question is about their team's saved knowledge. For how the team does a task, prefer procedure_ask.",
+      "Search the notes and documents saved in this Galdo workspace for a query. Returns ranked results (the `results` array) with content, score and source citations.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -271,7 +271,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_add',
     description:
-      'Save one short note (a single fact, decision or rule) to this Galdo workspace. Use only when the user asks to save or remember something. Set polarity: "negative" when the note is a hard constraint or prohibition.',
+      'Save one short note (a single fact, decision or rule) to this Galdo workspace. polarity "negative" marks a hard constraint or prohibition.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -293,7 +293,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_update',
     description:
-      "Change a saved note's content or metadata; the old content is replaced. Use when the user asks to correct a note that is no longer accurate.",
+      "Change a saved note's content or metadata; the old content is replaced.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -327,7 +327,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_delete',
     description:
-      'Delete a saved note by id. Use only when the user asks to delete or forget it.',
+      'Delete a saved note by id.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -352,7 +352,7 @@ const MEMORY_TOOLS: Tool[] = [
   {
     name: 'memory_list',
     description:
-      'List the saved notes in this workspace, newest first, with cursor pagination. Prefer memory_search to find something specific.',
+      'List the saved notes in this workspace, newest first, with cursor pagination.',
     inputSchema: {
       type: 'object',
       properties: {

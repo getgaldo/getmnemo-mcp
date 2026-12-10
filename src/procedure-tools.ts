@@ -90,7 +90,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_ask',
-    description: `Ask how the team handles a task or case (for example "how do we process a refund over $500?"). Answered from the workspace's published procedures only, with citations; abstained=true means no procedure covers it (do not guess). Requires procedures:read. ${GRANT_NOTE}`,
+    description: `Ask how the team handles a task or case (for example "how do we process a refund over $500?"). Answered from the workspace's published procedures only, with citations; abstained=true means no procedure covers it. Requires procedures:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { q: { type: 'string', maxLength: 500, description: 'The question.' } },
@@ -99,7 +99,7 @@ export const PROCEDURE_TOOLS: Tool[] = [
   },
   {
     name: 'procedure_suggest',
-    description: `Which published procedure you are in, from the page you are on and the buttons and fields you last used: at is the step you just did, next the one to do now (null when at was the last), both shaped as procedure_get's steps[]. Rules only, no model. abstained=true (with a reason: no_procedures, too_few_matches, ambiguous) means it cannot tell: do not guess. Requires procedures:read. ${GRANT_NOTE}`,
+    description: `Which published procedure you are in, from the page you are on and the buttons and fields you last used: at is the step you just did, next the one to do now (null when at was the last), both shaped as procedure_get's steps[]. Rules only, no model. abstained=true (with a reason: no_procedures, too_few_matches, ambiguous) means it cannot tell. Requires procedures:read. ${GRANT_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: {
