@@ -153,7 +153,7 @@ describe('personal-memory tool dispatch', () => {
     h = await harness(fetchImpl)
     const result = await h.call('daily_brief', { sections: ['weather'] })
     expect(result.isError).toBe(true)
-    expect(result.text).toMatch(/Invalid arguments: sections/)
+    expect(result.text).toMatch(/Invalid arguments for daily_brief: sections/)
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
@@ -411,9 +411,9 @@ describe('personal-memory error mapping', () => {
     expect(result.text).toContain('`container`')
   })
 
-  it('keeps the memory tools on the original container-scope wording', async () => {
+  it('tells the memory tools which container was refused, and what to do', async () => {
     h = await harness(vi.fn<typeof fetch>().mockResolvedValue(apiError(403, undefined, 'container not allowed')))
     const result = await h.call('memory_search', { query: 'hi', container: 'team:forbidden' })
-    expect(result.text).toBe("Container 'team:forbidden' is not in this connection's allowed set.")
+    expect(result.text).toBe("memory_search: container 'team:forbidden' is not one this Galdo connection may use. Leave out `container`, or reconnect Galdo and allow that container.")
   })
 })

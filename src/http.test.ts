@@ -257,9 +257,9 @@ describe('hosted OAuth session establishment', () => {
     })
     await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()))
 
-    expect(jobErrors.join(' ')).toContain('not available to OAuth sessions')
-    expect(restoreErrors.join(' ')).toContain('not available to OAuth sessions')
-    expect(mergeErrors.join(' ')).toContain('not available to OAuth sessions')
+    expect(jobErrors.join(' ')).toContain('not available to Claude connections')
+    expect(restoreErrors.join(' ')).toContain('not available to Claude connections')
+    expect(mergeErrors.join(' ')).toContain('not available to Claude connections')
     expect(gatedRouteCalls).toEqual([])
   })
 
@@ -450,6 +450,19 @@ describe('OAuth identifiers (host move)', () => {
     expect(result.status).toBe(401)
     expect(result.headers['www-authenticate']).toContain('resource_metadata="https://mcp.getgaldo.com/.well-known/oauth-protected-resource"')
   })
+
+  it('asks for procedures:read first in the 401 challenge, so Claude requests it', async () => {
+    const result = await get(cutover, '/mcp', 'mcp.getgaldo.com')
+    expect(result.headers['www-authenticate']).toContain('scope="procedures:read memories:read memories:write memories:delete search:read"')
+  })
+
+  it('serves the same metadata at the /mcp path suffix (RFC 9728 3.1), procedures:read included', async () => {
+    const root = await get(cutover, '/.well-known/oauth-protected-resource', 'mcp.getgaldo.com')
+    const suffixed = await get(cutover, '/.well-known/oauth-protected-resource/mcp', 'mcp.getgaldo.com')
+    expect(suffixed.status).toBe(200)
+    expect(suffixed.body).toBe(root.body)
+    expect(JSON.parse(suffixed.body).scopes_supported).toEqual(['procedures:read', 'memories:read', 'memories:write', 'memories:delete', 'search:read'])
+  })
 })
 
 // The API restarting, overloaded or rate limiting must not take the MCP
@@ -502,6 +515,7 @@ describe('introspection failures', () => {
     ['the API is down (502)', async () => new Response('bad gateway', { status: 502 })],
     ['the API rate limits it (429)', async () => new Response('{"message":"Too many requests"}', { status: 429 })],
     ['the API answers something that is not JSON', async () => new Response('<html>', { status: 200 })],
+    ['the API answers JSON null', async () => new Response('null', { status: 200 })],
   ])('answers 503 with Retry-After when %s, and keeps serving', async (_label, introspect) => {
     vi.stubGlobal('fetch', vi.fn(introspect))
 

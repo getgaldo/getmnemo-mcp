@@ -20,7 +20,7 @@ import {
 import { z } from 'zod'
 
 import { MnemoApiClient, type ApiClientConfig, MnemoApiError } from './api-client.js'
-import { PROCEDURE_TOOLS, dispatchProcedureTool, formatProcedureApiError, isProcedureTool } from './procedure-tools.js'
+import { PROCEDURE_TOOLS, PROCEDURES_READ_SCOPE, dispatchProcedureTool, isProcedureTool } from './procedure-tools.js'
 import {
   PERSONAL_TOOLS,
   PERSONAL_TOOL_INFO,
@@ -29,7 +29,7 @@ import {
   isPersonalTool,
 } from './personal-tools.js'
 import { annotate } from './tool-annotations.js'
-import { apiErrorText } from './api-error-text.js'
+import { missingScopeText, toolErrorText } from './tool-error-text.js'
 
 /** Advertised in the MCP initialize handshake; pinned to package.json by server.test.ts. */
 export const SERVER_VERSION = '0.4.0'
@@ -43,6 +43,14 @@ export type ServerPrincipal = 'api_key' | 'oauth'
 
 export type ServerOptions = {
   principal?: ServerPrincipal
+  /**
+   * The scopes the API's introspection gave an OAuth session's token (already
+   * narrowed to the member's role, with procedures:read implied for grants
+   * made before it existed). Lets a procedure tool refuse with a clear
+   * message before any API call; the API enforces the same either way.
+   * Undefined for API-key sessions.
+   */
+  grantScopes?: readonly string[]
 }
 
 // SECURITY: tool inputs expose content/query knobs plus an OPTIONAL `container`
@@ -450,10 +458,13 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
         content: [
           {
             type: 'text',
-            text: `Tool '${name}' is not available to OAuth sessions — connect with an API key to use it.`,
+            text: `${name} is not available to Claude connections; it needs a Galdo API key (Settings → API keys in the Galdo dashboard).`,
           },
         ],
       }
+    }
+    if (isProcedureTool(name) && options.grantScopes && !holdsProceduresRead(options.grantScopes)) {
+      return { isError: true, content: [{ type: 'text', text: missingScopeText(name, [PROCEDURES_READ_SCOPE]) }] }
     }
     try {
       const result = await dispatch(api, name, args ?? {})
@@ -462,18 +473,11 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
       }
     } catch (err) {
       if (err instanceof McpError) throw err
-      const message =
-        err instanceof MnemoApiError
-          ? isPersonalTool(name)
-            ? formatPersonalApiError(err, name)
-            : isProcedureTool(name)
-              ? formatProcedureApiError(err, name)
-              : formatApiError(err, requestedContainer(args))
-          : err instanceof z.ZodError
-            ? `Invalid arguments: ${err.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')}`
-            : err instanceof Error
-              ? err.message
-              : 'Unknown error'
+      const message = toolErrorText(name, err, {
+        container: requestedContainer(args),
+        principal,
+        ...(isPersonalTool(name) ? { apiText: (apiErr: MnemoApiError) => formatPersonalApiError(apiErr, name) } : {}),
+      })
       return {
         isError: true,
         content: [{ type: 'text', text: message }],
@@ -484,6 +488,16 @@ export function createServer(cfg: ApiClientConfig, options: ServerOptions = {}):
   return server
 }
 
+/**
+ * procedures:read, or the memories:read / search:read that read procedures
+ * before it existed. The API treats those as procedures:read too, and an API
+ * from before procedures:read existed never lists it, so either deploy order
+ * keeps procedure tools working.
+ */
+function holdsProceduresRead(scopes: readonly string[]): boolean {
+  return scopes.some((scope) => scope === PROCEDURES_READ_SCOPE || scope === 'memories:read' || scope === 'search:read')
+}
+
 /** Extract the per-call `container` tag from raw tool args, if any. */
 function requestedContainer(args: unknown): string | undefined {
   if (args && typeof args === 'object' && 'container' in args) {
@@ -491,23 +505,6 @@ function requestedContainer(args: unknown): string | undefined {
     if (typeof value === 'string' && value.length > 0) return value
   }
   return undefined
-}
-
-/**
- * Turn a Galdo API error into a clear MCP tool message. Container-scope
- * failures (403 out-of-scope, 400 write-needs-container) get actionable text
- * instead of a raw status dump.
- */
-function formatApiError(err: MnemoApiError, container: string | undefined): string {
-  if (err.status === 403) {
-    return container
-      ? `Container '${container}' is not in this connection's allowed set.`
-      : "This request is outside this connection's allowed container set."
-  }
-  if (err.status === 400 && container === undefined && /container/i.test(err.message)) {
-    return 'This connection covers multiple containers — pass `container` to target one (e.g. when adding a memory).'
-  }
-  return apiErrorText(err)
 }
 
 async function dispatch(

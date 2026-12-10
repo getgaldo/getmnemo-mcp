@@ -3,6 +3,16 @@
 ## Unreleased
 
 ### Changed
+- **Procedure tools need `procedures:read`.** It is asked for first in the
+  401 `WWW-Authenticate` scope and listed in the protected-resource metadata.
+  Connections made before it existed keep working: the API treats their
+  `memories:read` or `search:read` as `procedures:read`.
+- **Every tool failure says what went wrong and what to do**, naming the tool:
+  a role too low ("memory_list needs an Owner or Admin role"), a permission the
+  connection was not given (and how to reconnect to grant it), a missing note,
+  rate limiting, a timeout, an unreachable API. Never a bare 403 or 500.
+- **`/.well-known/oauth-protected-resource/mcp`** serves the same metadata as
+  the root path (RFC 9728 3.1).
 - **Every tool has a title and safety hints** (`readOnlyHint`, `destructiveHint`,
   `idempotentHint`, `openWorldHint: false`), so clients can tell reads from
   writes and ask before deleting. Claude's connector directory requires them.
