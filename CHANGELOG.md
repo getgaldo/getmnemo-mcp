@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Changed
+- **Tool descriptions say what each tool does and returns, nothing more.**
+  The lines telling the model which tool to prefer, not to guess, or to write
+  only when asked are gone from the tools a Claude connection sees (Claude's
+  directory review). The write tools stay marked as changing data.
 - **Procedure tools need `procedures:read`.** It is asked for first in the
   401 `WWW-Authenticate` scope and listed in the protected-resource metadata.
   Connections made before it existed keep working: the API treats their
