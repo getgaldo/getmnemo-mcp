@@ -4,8 +4,8 @@ Galdo automatically writes a step-by-step support guide while an agent solves a 
 
 This server connects Galdo to your AI tool. Ask how your team handles a case. Answers come from steps Galdo learned automatically, with the source.
 
-- An admin picks the sites where Galdo captures automatically. Each person agrees in their own browser first.
-- A lead approves each guide or SOP before the team sees it.
+- Galdo captures automatically in Chrome, on the sites an admin picks. Each person agrees first.
+- By default, a lead approves each guide or SOP before the team sees it.
 
 Read [one guide Galdo wrote automatically](https://getgaldo.com/sample-support-guide) from a demo ticket. More at <https://getgaldo.com>.
 
